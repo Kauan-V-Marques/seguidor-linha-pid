@@ -68,6 +68,24 @@ void test_zero_dt_does_not_integrate_or_derive() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, pid.integral());
 }
 
+void test_swapped_limits_are_fixed() {
+    Pid pid(1000.0f, 0.0f, 0.0f, 255.0f, -255.0f);  // limites passados na ordem errada
+    TEST_ASSERT_EQUAL_FLOAT(255.0f, pid.update(1.0f, 0.01f));
+    TEST_ASSERT_EQUAL_FLOAT(-255.0f, pid.update(-1.0f, 0.01f));
+}
+
+void test_invalid_filter_does_not_diverge() {
+    Pid pid(0.0f, 0.0f, 1.0f, -1000.0f, 1000.0f, 1.5f);  // filtro > 1 seria instável
+    pid.update(0.0f, 0.1f);
+    float out = 0.0f;
+    for (int i = 0; i < 200; i++) out = pid.update((i % 2) ? 1.0f : 0.0f, 0.1f);
+    TEST_ASSERT_TRUE(out > -1000.0f && out < 1000.0f);
+
+    Pid negative(0.0f, 0.0f, 1.0f, -255.0f, 255.0f, -0.5f);  // tratado como sem filtro
+    negative.update(0.0f, 0.1f);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, negative.update(1.0f, 0.1f));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_proportional_only);
@@ -78,5 +96,7 @@ int main(int, char**) {
     RUN_TEST(test_derivative_filter_smooths_spikes);
     RUN_TEST(test_reset_clears_memory);
     RUN_TEST(test_zero_dt_does_not_integrate_or_derive);
+    RUN_TEST(test_swapped_limits_are_fixed);
+    RUN_TEST(test_invalid_filter_does_not_diverge);
     return UNITY_END();
 }

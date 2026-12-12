@@ -1,7 +1,21 @@
 #include "Pid.h"
 
+namespace {
+// Coeficiente do filtro fora de [0, 1) faz a derivada divergir ou nunca reagir
+float sanitizeFilter(float value) {
+    if (!(value >= 0.0f)) return 0.0f;  // também cobre NaN
+    if (value > 0.99f) return 0.99f;
+    return value;
+}
+}  // namespace
+
 Pid::Pid(float kp, float ki, float kd, float outMin, float outMax, float derivativeFilter)
-    : kp_(kp), ki_(ki), kd_(kd), outMin_(outMin), outMax_(outMax), filter_(derivativeFilter) {}
+    : kp_(kp),
+      ki_(ki),
+      kd_(kd),
+      outMin_(outMin < outMax ? outMin : outMax),
+      outMax_(outMin < outMax ? outMax : outMin),
+      filter_(sanitizeFilter(derivativeFilter)) {}
 
 void Pid::setGains(float kp, float ki, float kd) {
     kp_ = kp;
