@@ -5,6 +5,7 @@
 //  - filtro passa-baixa no termo derivativo (reduz o ruído dos sensores)
 //  - saída limitada a [outMin, outMax]
 //  - parâmetros saneados: limites invertidos são trocados e o filtro fica em [0, 0.99]
+//  - entradas NaN/infinitas são ignoradas, sem corromper o estado interno
 class Pid {
 public:
     Pid(float kp, float ki, float kd, float outMin, float outMax, float derivativeFilter = 0.0f);

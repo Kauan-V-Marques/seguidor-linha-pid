@@ -1,3 +1,4 @@
+#include <math.h>
 #include <unity.h>
 
 #include "Pid.h"
@@ -86,6 +87,23 @@ void test_invalid_filter_does_not_diverge() {
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, negative.update(1.0f, 0.1f));
 }
 
+void test_non_finite_input_does_not_corrupt_state() {
+    Pid pid(10.0f, 5.0f, 1.0f, -255.0f, 255.0f);
+    pid.update(0.2f, 0.1f);
+    const float integralBefore = pid.integral();
+
+    const float outNan = pid.update(NAN, 0.1f);
+    const float outInf = pid.update(0.2f, INFINITY);
+    TEST_ASSERT_TRUE(isfinite(outNan));
+    TEST_ASSERT_TRUE(isfinite(outInf));
+    TEST_ASSERT_EQUAL_FLOAT(integralBefore, pid.integral());
+    TEST_ASSERT_TRUE(isfinite(pid.derivative()));
+
+    // Depois da amostra ruim, o controle continua respondendo normalmente
+    TEST_ASSERT_TRUE(isfinite(pid.update(0.2f, 0.1f)));
+    TEST_ASSERT_TRUE(pid.integral() > integralBefore);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_proportional_only);
@@ -98,5 +116,6 @@ int main(int, char**) {
     RUN_TEST(test_zero_dt_does_not_integrate_or_derive);
     RUN_TEST(test_swapped_limits_are_fixed);
     RUN_TEST(test_invalid_filter_does_not_diverge);
+    RUN_TEST(test_non_finite_input_does_not_corrupt_state);
     return UNITY_END();
 }

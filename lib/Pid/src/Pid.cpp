@@ -1,5 +1,7 @@
 #include "Pid.h"
 
+#include <math.h>
+
 namespace {
 // Coeficiente do filtro fora de [0, 1) faz a derivada divergir ou nunca reagir
 float sanitizeFilter(float value) {
@@ -37,6 +39,12 @@ float Pid::clamp(float value) const {
 }
 
 float Pid::update(float error, float dtSeconds) {
+    if (!isfinite(error) || !isfinite(dtSeconds)) {
+        // Uma leitura NaN/infinita contaminaria o integral e a derivada para sempre.
+        // Ignora a amostra e mantém a última correção válida (sem P, que dependeria do erro).
+        return clamp(integral_ + derivative_);
+    }
+
     const float proportional = kp_ * error;
 
     if (dtSeconds <= 0.0f) {
