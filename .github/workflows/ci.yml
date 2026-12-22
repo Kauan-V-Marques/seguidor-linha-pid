@@ -51,3 +51,42 @@ jobs:
       - run: pip install platformio
       - name: Build firmware
         run: pio run -e ${{ matrix.placa }}
+
+  tuning:
+    name: tuning report (simulation + Python tools)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python tools
+        run: pip install -r tools/requirements.txt
+      - name: Python tool tests
+        run: python -m pytest -q tools/tests
+      - name: Build pid_tuner
+        run: |
+          cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-release --target pid_tuner -j
+      - name: Run the tuners
+        run: |
+          mkdir -p report
+          T=build-release/pid_tuner
+          {
+            echo "## Shipped gains"; $T simulate --csv report/shipped.csv
+            echo; echo "## Twiddle"; echo '```'; $T twiddle; echo '```'
+            echo; echo "## Relay + Ziegler-Nichols"; $T zn
+            echo; echo "## Max safe speed"; $T speed
+            echo; echo "## Anti-windup"; $T windup --csv report/windup.csv
+            echo; echo "## Benchmark"; $T benchmark --csv report/grid.csv
+          } | tee report/report.md
+          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Plots
+        run: |
+          python tools/plot_telemetry.py report/shipped.csv --summary -o report/shipped.png
+          python tools/plot_telemetry.py report/windup.csv --max-time 6 -o report/windup.png
+          python tools/plot_benchmark.py report/grid.csv --kp 140 --kd 6 --vmax 2.5 -o report/benchmark.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tuning-report
+          path: report/

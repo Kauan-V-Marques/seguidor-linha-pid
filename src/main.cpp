@@ -62,16 +62,27 @@ bool buttonPressed(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- telemetria
-// Formato CSV: dá para ver no Serial Plotter da IDE do Arduino
+// CSV (header printed in setup): t_ms,estado,erro,correcao,p,i,d,esquerda,direita
+// Works in the Arduino Serial Plotter; tools/serial_logger.py saves it to a file and
+// tools/plot_telemetry.py turns it into response plots.
 
 void telemetry(uint32_t now, const LineReading& line, float correction, const MotorSpeeds& speeds) {
     if (now - lastTelemetryMs < TELEMETRY_PERIOD_MS) return;
     lastTelemetryMs = now;
+    const PidTerms& terms = pid.lastTerms();
+    Serial.print(now);
+    Serial.print(',');
     Serial.print(stateName(robot.state()));
     Serial.print(',');
     Serial.print(line.error, 3);
     Serial.print(',');
     Serial.print(correction, 1);
+    Serial.print(',');
+    Serial.print(terms.proportional, 1);
+    Serial.print(',');
+    Serial.print(terms.integral, 1);
+    Serial.print(',');
+    Serial.print(terms.derivative, 1);
     Serial.print(',');
     Serial.print(speeds.left);
     Serial.print(',');
@@ -86,9 +97,12 @@ void setup() {
     for (uint8_t pin : outputs) pinMode(pin, OUTPUT);
     pinMode(PIN_BUTTON, INPUT_PULLUP);
 
+    // Freeze the integral while saturated (see the anti-windup comparison in docs/tuning.md)
+    pid.setAntiWindup(AntiWindup::Conditional);
+
     drive(0, 0);
     robot.begin(millis());
-    Serial.println(F("estado,erro,correcao,esquerda,direita"));
+    Serial.println(F("t_ms,estado,erro,correcao,p,i,d,esquerda,direita"));
 }
 
 void loop() {
