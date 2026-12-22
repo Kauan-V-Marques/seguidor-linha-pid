@@ -10,6 +10,11 @@
 #include "RobotStateMachine.h"
 #include "config.h"
 
+// The raw buffer below holds MAX_SENSORS readings; more pins would overflow it,
+// and fewer than 2 sensors cannot tell left from right.
+static_assert(SENSOR_COUNT >= 2 && SENSOR_COUNT <= LineSensor::MAX_SENSORS,
+              "SENSOR_PINS must list between 2 and LineSensor::MAX_SENSORS pins");
+
 LineSensor lineSensor(SENSOR_COUNT);
 Pid pid(KP, KI, KD, -MAX_SPEED, MAX_SPEED, DERIVATIVE_FILTER);
 RobotStateMachine robot;

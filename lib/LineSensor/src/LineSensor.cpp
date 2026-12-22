@@ -1,7 +1,15 @@
 #include "LineSensor.h"
 
+namespace {
+// At least one sensor (otherwise positions would go negative) and at most MAX_SENSORS
+uint8_t sanitizeCount(uint8_t count) {
+    if (count == 0) return 1;
+    return count > LineSensor::MAX_SENSORS ? LineSensor::MAX_SENSORS : count;
+}
+}  // namespace
+
 LineSensor::LineSensor(uint8_t count, uint16_t detectionThreshold, uint16_t minimumRange)
-    : count_(count > MAX_SENSORS ? MAX_SENSORS : count),
+    : count_(sanitizeCount(count)),
       threshold_(detectionThreshold),
       minimumRange_(minimumRange) {
     resetCalibration();

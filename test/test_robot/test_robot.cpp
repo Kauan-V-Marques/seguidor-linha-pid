@@ -1,3 +1,4 @@
+#include <math.h>
 #include <unity.h>
 
 #include "Drive.h"
@@ -91,9 +92,40 @@ void test_drive_mixing_turns_toward_the_line_and_clamps() {
     TEST_ASSERT_EQUAL_INT16(-255, hard.right);
 }
 
+void test_drive_mixing_ignores_invalid_inputs() {
+    MotorSpeeds nan = mixDrive(150, NAN, 255);  // NaN would be undefined behaviour in the cast
+    TEST_ASSERT_EQUAL_INT16(150, nan.left);
+    TEST_ASSERT_EQUAL_INT16(150, nan.right);
+
+    MotorSpeeds inf = mixDrive(150, -INFINITY, 255);
+    TEST_ASSERT_EQUAL_INT16(150, inf.left);
+    TEST_ASSERT_EQUAL_INT16(150, inf.right);
+
+    MotorSpeeds noLimit = mixDrive(150, 10.0f, 0);  // non-positive limit stops the motors
+    TEST_ASSERT_EQUAL_INT16(0, noLimit.left);
+    TEST_ASSERT_EQUAL_INT16(0, noLimit.right);
+}
+
+void test_stop_ignores_line_and_waits_for_button() {
+    RobotStateMachine robot = runningRobot();
+    robot.update(at(4000, true));
+    TEST_ASSERT_TRUE(robot.update(at(5000, false, true, true)) == RobotState::Stopped);
+    TEST_ASSERT_TRUE(robot.update(at(9000, false, true, false)) == RobotState::Stopped);
+}
+
+void test_ready_does_not_start_without_button() {
+    RobotStateMachine robot;
+    robot.begin(0);
+    robot.update(at(2600));
+    TEST_ASSERT_TRUE(robot.update(at(60000)) == RobotState::Ready);
+}
+
 void test_state_names_for_telemetry() {
     TEST_ASSERT_EQUAL_STRING("CORRENDO", stateName(RobotState::Running));
     TEST_ASSERT_EQUAL_STRING("PROCURANDO", stateName(RobotState::Searching));
+    TEST_ASSERT_EQUAL_STRING("CALIBRANDO", stateName(RobotState::Calibrating));
+    TEST_ASSERT_EQUAL_STRING("PRONTO", stateName(RobotState::Ready));
+    TEST_ASSERT_EQUAL_STRING("PARADO", stateName(RobotState::Stopped));
 }
 
 int main(int, char**) {
@@ -106,6 +138,9 @@ int main(int, char**) {
     RUN_TEST(test_button_stops_and_rearms);
     RUN_TEST(test_timing_survives_millis_overflow);
     RUN_TEST(test_drive_mixing_turns_toward_the_line_and_clamps);
+    RUN_TEST(test_drive_mixing_ignores_invalid_inputs);
+    RUN_TEST(test_stop_ignores_line_and_waits_for_button);
+    RUN_TEST(test_ready_does_not_start_without_button);
     RUN_TEST(test_state_names_for_telemetry);
     return UNITY_END();
 }

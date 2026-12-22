@@ -104,6 +104,21 @@ void test_non_finite_input_does_not_corrupt_state() {
     TEST_ASSERT_TRUE(pid.integral() > integralBefore);
 }
 
+void test_non_finite_gains_and_limits_are_sanitized() {
+    Pid pid(NAN, INFINITY, -INFINITY, NAN, 255.0f);  // gains disabled, NaN limit becomes 0
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, pid.update(1.0f, 0.1f));
+
+    Pid limited(1000.0f, 0.0f, 0.0f, -100.0f, NAN);  // NaN max becomes 0: output in [-100, 0]
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, limited.update(1.0f, 0.01f));
+    TEST_ASSERT_EQUAL_FLOAT(-100.0f, limited.update(-1.0f, 0.01f));
+
+    Pid tuned(10.0f, 0.0f, 0.0f, -255.0f, 255.0f);
+    tuned.setGains(NAN, 0.0f, 0.0f);  // a bad value from a tuning UI must not produce NaN
+    const float out = tuned.update(0.5f, 0.01f);
+    TEST_ASSERT_TRUE(isfinite(out));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, out);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_proportional_only);
@@ -117,5 +132,6 @@ int main(int, char**) {
     RUN_TEST(test_swapped_limits_are_fixed);
     RUN_TEST(test_invalid_filter_does_not_diverge);
     RUN_TEST(test_non_finite_input_does_not_corrupt_state);
+    RUN_TEST(test_non_finite_gains_and_limits_are_sanitized);
     return UNITY_END();
 }

@@ -6,7 +6,7 @@ on:
 
 jobs:
   testes:
-    name: testes da logica (native)
+    name: unit tests (PlatformIO native)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +18,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install platformio
-      - name: Testes Unity no computador
+      - name: Unity tests on the host
         run: pio test -e native -v
+
+  sanitizers:
+    name: host tests (-Werror, ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DSANITIZE=ON
+      - name: Build
+        run: cmake --build build -j
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
 
   firmware:
     name: build ${{ matrix.placa }}
@@ -37,5 +49,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install platformio
-      - name: Compilar firmware
+      - name: Build firmware
         run: pio run -e ${{ matrix.placa }}

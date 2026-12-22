@@ -87,6 +87,35 @@ void test_small_noise_is_not_a_line() {
     TEST_ASSERT_FALSE(sensor.read(noisy).found);
 }
 
+void test_sensor_count_is_kept_in_range() {
+    LineSensor none(0);  // would give negative positions
+    TEST_ASSERT_EQUAL_UINT8(1, none.count());
+
+    LineSensor tooMany(20);  // internal buffers hold MAX_SENSORS
+    TEST_ASSERT_EQUAL_UINT8(LineSensor::MAX_SENSORS, tooMany.count());
+}
+
+void test_eight_sensor_bar_center_and_edges() {
+    LineSensor sensor(8);
+    const uint16_t white[8] = {100, 100, 100, 100, 100, 100, 100, 100};
+    const uint16_t black[8] = {900, 900, 900, 900, 900, 900, 900, 900};
+    sensor.calibrate(white);
+    sensor.calibrate(black);
+
+    const uint16_t center[8] = {100, 100, 100, 900, 900, 100, 100, 100};
+    const uint16_t rightEdge[8] = {100, 100, 100, 100, 100, 100, 100, 900};
+    TEST_ASSERT_INT32_WITHIN(10, 3500, sensor.read(center).position);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, sensor.read(center).error);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, sensor.read(rightEdge).error);
+}
+
+void test_reset_calibration_forgets_old_limits() {
+    LineSensor sensor = calibratedSensor();
+    TEST_ASSERT_TRUE(sensor.isCalibrated());
+    sensor.resetCalibration();
+    TEST_ASSERT_FALSE(sensor.isCalibrated());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_needs_calibration_before_use);
@@ -96,5 +125,8 @@ int main(int, char**) {
     RUN_TEST(test_position_between_two_sensors_is_interpolated);
     RUN_TEST(test_lost_line_keeps_last_side);
     RUN_TEST(test_small_noise_is_not_a_line);
+    RUN_TEST(test_sensor_count_is_kept_in_range);
+    RUN_TEST(test_eight_sensor_bar_center_and_edges);
+    RUN_TEST(test_reset_calibration_forgets_old_limits);
     return UNITY_END();
 }
